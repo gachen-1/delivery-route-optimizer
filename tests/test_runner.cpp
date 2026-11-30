@@ -1,6 +1,7 @@
-// test_runner.cpp - automated tests for the Iteration 3 prototype
-// Build from the repository root:
-//   g++ -std=c++17 -O2 -Wall tests/test_runner.cpp src/stops.cpp src/distance.cpp src/route.cpp -o test_runner
+// test_runner.cpp - automated tests for both algorithms and the shared modules
+// Build from the repository root (one line):
+//   g++ -std=c++17 -O2 -Wall tests/test_runner.cpp src/stops.cpp src/distance.cpp src/route.cpp
+//       src/insertion.cpp src/exact.cpp -o test_runner
 // Run from the repository root: ./test_runner
 #include <cmath>
 #include <iomanip>
@@ -9,6 +10,8 @@
 #include <string>
 
 #include "../src/distance.h"
+#include "../src/exact.h"
+#include "../src/insertion.h"
 #include "../src/route.h"
 #include "../src/stops.h"
 
@@ -140,6 +143,109 @@ int main() {
                "200 stops, valid route, NN shorter than input order",
                std::to_string(m) + " stops, NN " + fmt(nn) + " km vs input order " + fmt(base) + " km", ok);
         freeDistanceMatrix(D, m);
+    }
+
+
+    // ---------- Cheapest Insertion and the brute-force reference (added in Iteration 4) ----------
+
+    // Loads a file and returns its distance matrix (caller frees it).
+    auto load = [](const std::string& file, int& m) {
+        LoadResult data = loadStops(file);
+        m = static_cast<int>(data.stops.size());
+        return buildDistanceMatrix(data.stops);
+    };
+
+    // T11 normal: Cheapest Insertion on the square follows the perimeter.
+    {
+        int m; double** D = load("tests/data/square.csv", m);
+        double side = haversine({0, "a", 0.00, 0.00}, {1, "b", 0.01, 0.00});
+        std::vector<int> r = cheapestInsertion(D, m);
+        double len = routeLength(D, r);
+        report("T11 CI normal: square, 4 stops", "valid route, length = " + fmt(4 * side) + " km",
+               std::string(validateRoute(r, m) ? "valid" : "invalid") + ", route " + routeText(r) + ", length " + fmt(len) + " km",
+               validateRoute(r, m) && std::fabs(len - 4 * side) < 0.01);
+        freeDistanceMatrix(D, m);
+    }
+    // T12 boundary: Cheapest Insertion with the depot only and with depot + one stop.
+    {
+        int m1, m2;
+        double** D1 = load("tests/data/depot_only.csv", m1);
+        double** D2 = load("tests/data/two_stops.csv", m2);
+        std::string a = routeText(cheapestInsertion(D1, m1)), b = routeText(cheapestInsertion(D2, m2));
+        report("T12 CI boundary: n = 1 and n = 2", "routes 0 0 and 0 1 0", "routes " + a + " and " + b,
+               a == "0 0" && b == "0 1 0");
+        freeDistanceMatrix(D1, m1); freeDistanceMatrix(D2, m2);
+    }
+    // T13 boundary: identical coordinates do not break the insertion cost.
+    {
+        int m; double** D = load("tests/data/duplicate_coords.csv", m);
+        std::vector<int> r = cheapestInsertion(D, m);
+        report("T13 CI boundary: identical coordinates", "valid route with all 4 stops",
+               std::string(validateRoute(r, m) ? "valid" : "invalid") + ", route " + routeText(r), validateRoute(r, m));
+        freeDistanceMatrix(D, m);
+    }
+    // T14 normal: both algorithms on data/stops_10.csv against the exact optimum.
+    {
+        int m; double** D = load("data/stops_10.csv", m);
+        double opt = routeLength(D, bruteForceRoute(D, m));
+        double nn = routeLength(D, nearestNeighbor(D, m)), ci = routeLength(D, cheapestInsertion(D, m));
+        bool ok = validateRoute(cheapestInsertion(D, m), m) && nn >= opt - 1e-9 && ci >= opt - 1e-9;
+        report("T14 NN and CI vs optimum: data/stops_10.csv", "both valid and never shorter than the optimum",
+               "optimum " + fmt(opt) + ", NN " + fmt(nn) + ", CI " + fmt(ci) + " km", ok);
+        freeDistanceMatrix(D, m);
+    }
+    // T15 correctness of the reference: brute force on the square equals the perimeter.
+    {
+        int m; double** D = load("tests/data/square.csv", m);
+        double side = haversine({0, "a", 0.00, 0.00}, {1, "b", 0.01, 0.00});
+        double opt = routeLength(D, bruteForceRoute(D, m));
+        report("T15 brute force: square", "optimum = 4 x side = " + fmt(4 * side) + " km", fmt(opt) + " km",
+               std::fabs(opt - 4 * side) < 0.01);
+        freeDistanceMatrix(D, m);
+    }
+    // T16 boundary: brute force refuses inputs that are too large.
+    {
+        int m; double** D = load("data/stops_200.csv", m);
+        bool ok = bruteForceRoute(D, m).empty();
+        report("T16 brute force: n = 200 > limit", "empty result, no long run", ok ? "empty result" : "returned a route", ok);
+        freeDistanceMatrix(D, m);
+    }
+    // T17 larger input: Cheapest Insertion on 200 stops.
+    {
+        int m; double** D = load("data/stops_200.csv", m);
+        std::vector<int> r = cheapestInsertion(D, m);
+        double ci = routeLength(D, r), base = routeLength(D, inputOrderRoute(m));
+        bool ok = m == 200 && validateRoute(r, m) && ci < base;
+        report("T17 CI larger input: data/stops_200.csv", "200 stops, valid route, shorter than input order",
+               std::to_string(m) + " stops, CI " + fmt(ci) + " km vs input order " + fmt(base) + " km", ok);
+        freeDistanceMatrix(D, m);
+    }
+    // T18 determinism: two runs on the same input give the same route.
+    {
+        int m; double** D = load("data/stops_200.csv", m);
+        bool ok = cheapestInsertion(D, m) == cheapestInsertion(D, m) && nearestNeighbor(D, m) == nearestNeighbor(D, m);
+        report("T18 determinism: CI and NN run twice", "identical routes", ok ? "identical routes" : "routes differ", ok);
+        freeDistanceMatrix(D, m);
+    }
+    // T19 linked list: insertAfter links both directions.
+    {
+        DNode* head = new DNode{0, nullptr, nullptr};
+        head->next = head; head->prev = head;
+        DNode* x = insertAfter(head, 5);
+        insertAfter(head, 3);                       // list is now 0 3 5
+        bool ok = head->next->stop == 3 && head->next->next == x && x->next == head &&
+                  head->prev == x && x->prev->stop == 3;
+        report("T19 doubly linked list: insertAfter", "order 0 3 5, prev and next links consistent",
+               ok ? "order 0 3 5, links consistent" : "links broken", ok);
+        freeList(head);
+    }
+    // T20 invalid: non-finite coordinates and an ID outside the int range are skipped.
+    {
+        std::cout << "(T20 loader messages)\n";
+        LoadResult data = loadStops("tests/data/nonfinite.csv");
+        bool ok = data.stops.size() == 3 && data.badRows == 3;
+        report("T20 invalid: nan, inf and an overflowing ID", "3 stops loaded, 3 rows skipped",
+               std::to_string(data.stops.size()) + " stops loaded, " + std::to_string(data.badRows) + " rows skipped", ok);
     }
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
