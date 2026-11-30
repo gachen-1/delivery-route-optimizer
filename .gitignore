@@ -11,3 +11,4 @@ output/
 # editor and system files
 .vscode/
 .DS_Store
+experiment
