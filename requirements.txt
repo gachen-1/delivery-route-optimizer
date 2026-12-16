@@ -1,0 +1,19 @@
+# requirements.txt - Delivery Route Optimizer (EECE 7205 Final Project)
+#
+# Packages used: NONE.
+# The project is written in standard C++17 and uses only the C++ standard library
+# (<vector>, <string>, <iostream>, <fstream>, <sstream>, <iomanip>, <cmath>, <chrono>,
+# <random>, <algorithm>, <limits>, <cstdlib>, <cstdint>, <cerrno>).
+# No Python, pip, CMake or third-party C++ libraries are needed, so there is nothing to
+# install here (`pip install -r requirements.txt` installs nothing).
+#
+# Tools needed to build, test and reproduce the results:
+#   - a C++ compiler with C++17 support (g++ or Clang; on macOS, the Xcode Command Line Tools)
+#   - bash, to run tests/run_app_tests.sh
+#   - git, to clone the repository (or download the ZIP from GitHub instead)
+#
+# Tested with:
+#   - Apple clang 21.0.0 on macOS (Apple silicon)
+#   - g++ on Linux
+#
+# Setup and reproduction steps: see README.md ("Requirements and setup", "Reproduce our results").

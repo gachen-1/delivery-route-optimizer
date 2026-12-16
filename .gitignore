@@ -12,3 +12,6 @@ output/
 .vscode/
 .DS_Store
 experiment
+
+# copy made when reproducing the experiment (README, "Reproduce our results")
+results_ours.csv

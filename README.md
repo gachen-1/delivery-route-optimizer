@@ -23,7 +23,29 @@ src/            C++ source code
 data/           sample input files (synthetic, see data/README.md)
 tests/          unit test program, end-to-end application tests, test input files
 experiments/    comparison program, results and instructions (see experiments/README.md)
+requirements.txt  tools and packages needed (no third-party packages)
 ```
+
+## Requirements and setup
+
+No third-party packages or libraries are used: the code needs only a C++17 compiler and the
+C++ standard library (listed in `requirements.txt`). `bash` is needed for the application tests.
+
+| System | Install a C++ compiler | Check that it works |
+|---|---|---|
+| macOS | `xcode-select --install` (Command Line Tools; `g++` runs Apple clang) | `g++ --version` |
+| Ubuntu / Debian | `sudo apt install build-essential` | `g++ --version` |
+| Windows | install WSL with Ubuntu, then follow the Ubuntu row | `g++ --version` |
+
+Get the code:
+
+```
+git clone https://github.com/gachen-1/delivery-route-optimizer.git
+cd delivery-route-optimizer
+```
+
+Tested with Apple clang 21.0.0 on macOS and with g++ on Linux. All commands below are run from
+the repository root.
 
 ## Build
 
@@ -62,14 +84,36 @@ bash tests/run_app_tests.sh      # 12 end-to-end tests of the application (needs
 
 Run both from the repository root. Each test prints its expected and actual result.
 
-## Reproduce the comparison
+## Reproduce our results
 
-```
-./experiment
-```
+After the three build commands above:
 
-This prints the comparison tables and writes `experiments/results.csv`. Settings and the
-meaning of each column are in `experiments/README.md`.
+1. **Tests.** `./test_runner` ends with `20 passed, 0 failed`, and
+   `bash tests/run_app_tests.sh` ends with `12 passed, 0 failed`.
+2. **Worked example.** `./route_optimizer data/stops_10.csv compare` gives
+   Nearest Neighbor 31.150 km, Cheapest Insertion 30.365 km (file order: 57.185 km) and
+   `Cheapest Insertion is 2.5 % shorter than Nearest Neighbor.`
+3. **Comparison experiment.** Keep a copy of our results, then run the experiment
+   (about 10–30 seconds). It prints the comparison tables and overwrites `experiments/results.csv`.
+
+   ```
+   cp experiments/results.csv results_ours.csv
+   ./experiment
+   ```
+
+4. **Compare with our run.** The inputs come from `std::mt19937` with fixed seeds, so the
+   route lengths and memory figures are the same on every machine; only the running times
+   depend on the computer. This command compares every column except the times and prints
+   nothing when they match:
+
+   ```
+   diff <(cut -d, -f1-4,7 results_ours.csv) <(cut -d, -f1-4,7 experiments/results.csv)
+   ```
+
+   To restore our original file afterwards: `git checkout experiments/results.csv`.
+
+The committed `experiments/results.csv` is the run reported in our slides and final report
+(Apple M3 Pro). Settings and the meaning of each column are in `experiments/README.md`.
 
 ## Status
 
@@ -105,4 +149,6 @@ meaning of each column are in `experiments/README.md`.
 ## AI use
 
 AI assistance is documented in each member's iteration report, following the course AI-use
-policy. Every member has read, run and tested the submitted code.
+policy. Every member has read, run and tested the submitted code. For the final submission,
+`requirements.txt` and the "Requirements and setup" and "Reproduce our results" sections of
+this README were drafted with Claude (Anthropic, Claude Opus 5.5); the team checked every step.
